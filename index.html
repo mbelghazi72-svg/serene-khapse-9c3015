@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Statistiques med</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg:        hsl(44, 25%, 88%);
+  --surface:   #f5f0e8;
+  --surface2:  #ede8dc;
+  --tan:       #9c8c6e;
+  --tan-mid:   #7a6b52;
+  --tan-dark:  #5c4f3a;
+  --tan-light: #b5a58a;
+  --accent:    #c4854a;
+  --accent2:   #6e8c7a;
+  --text:      #2a2218;
+  --text2:     #6b5c47;
+  --shadow:    rgba(60,45,20,.18);
+  --border:    rgba(92,79,58,.18);
+  --red:       #c04040;
+  --T: .35s cubic-bezier(.4,0,.2,1);
+}
+[data-theme="dark"] {
+  --bg:       #1a1610;
+  --surface:  #242018;
+  --surface2: #2d2820;
+  --tan:      #7a6b52;
+  --tan-mid:  #9c8c6e;
+  --tan-dark: #c4ad8a;
+  --tan-light:#5c4f3a;
+  --accent:   #d4954a;
+  --accent2:  #7eac8a;
+  --text:     #f0ead8;
+  --text2:    #a09070;
+  --shadow:   rgba(0,0,0,.4);
+  --border:   rgba(180,160,120,.15);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);min-height:100vh;
+  font-family:'Syne',sans-serif;color:var(--text);
+  transition:background var(--T),color var(--T);
+  overflow-x:hidden;
+}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  opacity:.5;
+}
+/* HEADER */
+header{
+  position:sticky;top:0;z-index:100;
+  background:var(--surface);border-bottom:1px solid var(--border);
+  backdrop-filter:blur(12px);padding:14px 28px;
+  display:flex;align-items:center;justify-content:space-between;
+  box-shadow:0 2px 20px var(--shadow);
+  transition:background var(--T);
+}
+.logo{font-family:'Cormorant Garamond',serif;font-size:1.55rem;font-weight:700;color:var(--tan-dark);letter-spacing:.04em}
+.logo span{color:var(--accent)}
+.dark-toggle{
+  background:var(--surface2);border:1.5px solid var(--border);
+  border-radius:50px;width:52px;height:27px;cursor:pointer;
+  position:relative;transition:background var(--T);flex-shrink:0;
+}
+.dark-toggle::after{
+  content:'☀️';position:absolute;top:2px;left:3px;font-size:14px;
+  transition:transform .3s;line-height:1;
+}
+[data-theme="dark"] .dark-toggle::after{content:'🌙';transform:translateX(25px)}
+/* MAIN */
+main{position:relative;z-index:1;max-width:980px;margin:0 auto;padding:32px 18px 80px}
+/* CARD */
+.card{
+  background:var(--surface);border-radius:22px;border:1px solid var(--border);
+  box-shadow:0 10px 44px var(--shadow);padding:28px;margin-bottom:24px;
+  transition:background var(--T),box-shadow var(--T);
+  animation:slideUp .5s ease both;
+}
+@keyframes slideUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+.card-title{
+  font-family:'Cormorant Garamond',serif;font-size:1.05rem;font-weight:600;
+  color:var(--tan-dark);letter-spacing:.08em;text-transform:uppercase;
+  margin-bottom:18px;padding-bottom:10px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:8px;
+}
+.card-title .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0}
+/* DATA TABLE */
+.data-scroll{overflow-x:auto}
+.data-table{border-collapse:collapse;width:100%;min-width:320px}
+.data-table th{
+  background:var(--tan-light);color:var(--surface);
+  font-size:.76rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+  padding:10px 12px;white-space:nowrap;transition:background var(--T);
+}
+.data-table th:first-child{border-radius:10px 0 0 0}
+.data-table th:last-child{border-radius:0 10px 0 0}
+.data-table td{padding:6px 7px;border-bottom:1px solid var(--border);vertical-align:middle}
+.row-label{
+  font-size:.8rem;font-weight:600;color:var(--tan-dark);
+  padding:6px 12px !important;white-space:nowrap;
+  background:var(--surface2);border-radius:6px;
+  transition:background var(--T);
+}
+.field{
+  background:var(--surface2);border:1.5px solid transparent;border-radius:8px;
+  padding:8px 11px;font-size:.88rem;font-family:'Syne',sans-serif;color:var(--text);
+  outline:none;width:100%;min-width:78px;
+  transition:border-color .2s,background .2s,box-shadow .2s;
+}
+.field:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(196,133,74,.14)}
+.field[readonly]{opacity:.65;cursor:default;background:var(--bg)}
+.field::placeholder{color:var(--text2);opacity:.45}
+/* TOOLBAR */
+.toolbar{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;align-items:center}
+.btn{
+  font-family:'Syne',sans-serif;font-weight:600;font-size:.82rem;letter-spacing:.03em;
+  border:none;border-radius:10px;padding:10px 20px;cursor:pointer;
+  display:flex;align-items:center;gap:5px;
+  transition:transform .2s,box-shadow .2s;white-space:nowrap;
+}
+.btn:hover{transform:translateY(-2px);box-shadow:0 7px 22px var(--shadow)}
+.btn:active{transform:translateY(0)}
+.btn-primary  {background:var(--tan-mid);color:#fff}
+.btn-secondary{background:var(--accent2);color:#fff}
+.btn-danger   {background:var(--red);color:#fff}
+.btn-export   {background:var(--tan-dark);color:var(--surface)}
+.btn-ghost    {background:var(--surface2);color:var(--tan-dark);border:1.5px solid var(--border)}
+.btn-xl{
+  font-family:'Cormorant Garamond',serif;font-size:1.4rem;font-weight:700;
+  padding:15px 44px;border-radius:14px;
+}
+.sep{flex:1}
+/* STATS GRID */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:4px}
+.stat-pill{
+  background:var(--surface2);border:1px solid var(--border);border-radius:13px;
+  padding:13px 15px;display:flex;flex-direction:column;gap:3px;
+  animation:popIn .4s ease both;transition:background var(--T),transform .2s;
+}
+.stat-pill:hover{transform:translateY(-2px)}
+@keyframes popIn{from{opacity:0;transform:scale(.93)}to{opacity:1;transform:scale(1)}}
+.stat-pill .sl{font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text2)}
+.stat-pill .sv{font-family:'Cormorant Garamond',serif;font-size:1.55rem;font-weight:700;color:var(--tan-dark);line-height:1}
+.stat-pill.ac{border-color:var(--accent)}.stat-pill.ac .sv{color:var(--accent)}
+.stat-pill.gr{border-color:var(--accent2)}.stat-pill.gr .sv{color:var(--accent2)}
+/* RESULTS TABLE */
+.rtable{width:100%;border-collapse:collapse;font-size:.85rem;animation:fadeIn .4s ease both}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.rtable th{background:var(--tan);color:#fff;padding:9px 12px;font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;font-weight:600;transition:background var(--T)}
+.rtable th:first-child{border-radius:8px 0 0 0}.rtable th:last-child{border-radius:0 8px 0 0}
+.rtable td{padding:9px 12px;text-align:center;border-bottom:1px solid var(--border);transition:background .15s}
+.rtable tr:nth-child(even) td{background:var(--surface2)}
+.rtable tr:last-child td{border-bottom:none}
+.rtable td:first-child{font-weight:700;color:var(--accent)}
+/* CHART TABS */
+.chart-tabs{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.tab-btn{
+  font-family:'Syne',sans-serif;font-size:.79rem;font-weight:600;
+  padding:7px 16px;border-radius:8px;border:1.5px solid var(--border);
+  background:var(--surface2);color:var(--text2);cursor:pointer;transition:all .2s;
+}
+.tab-btn.active,.tab-btn:hover{background:var(--tan-mid);color:#fff;border-color:var(--tan-mid)}
+/* LEGEND */
+.legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px;justify-content:center}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:.79rem;color:var(--text2)}
+.legend-dot{width:11px;height:11px;border-radius:3px;flex-shrink:0}
+/* TOAST */
+#toast{
+  position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(70px);
+  background:var(--tan-dark);color:var(--surface);
+  padding:11px 24px;border-radius:50px;
+  font-size:.83rem;font-weight:600;letter-spacing:.03em;
+  box-shadow:0 8px 30px var(--shadow);
+  transition:transform .35s cubic-bezier(.4,0,.2,1),opacity .35s;
+  opacity:0;z-index:999;pointer-events:none;
+}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+/* ERROR */
+.err{
+  background:#f4e0d5;color:#7a3010;border-radius:10px;
+  padding:11px 16px;font-size:.87rem;margin-top:11px;text-align:center;
+  animation:fadeIn .3s ease;
+}
+[data-theme="dark"] .err{background:#3a1a0a;color:#e4a07a}
+@media(max-width:580px){
+  header{padding:12px 14px}.card{padding:18px 12px}
+  .btn-xl{font-size:1.1rem;padding:13px 28px}
+  main{padding:20px 10px 60px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Stat<span>istiques</span> med</div>
+  <button class="dark-toggle" id="themeBtn" onclick="toggleTheme()" title="Changer de thème"></button>
+</header>
+
+<main>
+
+<!-- SAISIE -->
+<div class="card" style="animation-delay:.05s">
+  <div class="card-title"><span class="dot"></span>Saisie des données</div>
+  <div class="data-scroll">
+    <table class="data-table"><thead id="tHead"></thead><tbody id="tBody"></tbody></table>
+  </div>
+  <div class="toolbar">
+    <button class="btn btn-ghost" onclick="addCol()">＋ Colonne</button>
+    <button class="btn btn-danger" onclick="delCol()">－ Supprimer</button>
+    <button class="btn btn-ghost" onclick="sortData()">⇅ Trier</button>
+    <div class="sep"></div>
+    <button class="btn btn-export" onclick="exportExcel()"> Excel</button>
+    <button class="btn btn-export" onclick="exportPDF()"> PDF</button>
+  </div>
+  <div id="errBox"></div>
+</div>
+
+<!-- ACTIONS -->
+<div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-bottom:26px;animation:slideUp .5s .12s ease both">
+  <button class="btn btn-primary btn-xl" onclick="calculate()">⟳ Calculer</button>
+  <button class="btn btn-secondary btn-xl" onclick="showGraph()">◉ Graphe</button>
+</div>
+
+<!-- STATISTIQUES DESCRIPTIVES -->
+<div class="card" id="sCard" style="display:none">
+  <div class="card-title"><span class="dot"></span>Statistiques descriptives</div>
+  <div class="stats-grid" id="sGrid"></div>
+</div>
+
+<!-- TABLEAU -->
+<div class="card" id="rCard" style="display:none">
+  <div class="card-title"><span class="dot"></span>Tableau récapitulatif</div>
+  <div style="overflow-x:auto"><table class="rtable" id="rTable"></table></div>
+</div>
+
+<!-- GRAPHE -->
+<div class="card" id="gCard" style="display:none">
+  <div class="card-title"><span class="dot"></span>Visualisation</div>
+  <div class="chart-tabs">
+    <button class="tab-btn active" onclick="switchChart('bar',this)">Histogramme</button>
+    <button class="tab-btn" onclick="switchChart('freq',this)">Fréquences</button>
+    <button class="tab-btn" onclick="switchChart('cum',this)">Cumulé</button>
+    <button class="tab-btn" onclick="switchChart('pie',this)">Camembert</button>
+  </div>
+  <canvas id="cv" style="width:100%;height:360px;border-radius:14px"></canvas>
+  <div class="legend" id="leg"></div>
+</div>
+
+</main>
+<div id="toast"></div>
+
+<script>
+/* STATE */
+let data=[{valeur:'',effectif:''},{valeur:'',effectif:''},{valeur:'',effectif:''}];
+let S=null, curChart='bar', raf=null;
+
+/* THEME */
+function toggleTheme(){
+  const h=document.documentElement;
+  h.dataset.theme=h.dataset.theme==='dark'?'light':'dark';
+  if(S&&document.getElementById('gCard').style.display!=='none')
+    setTimeout(()=>drawChart(curChart),60);
+}
+
+/* ROWS */
+const ROWS=[
+  {label:'Valeur',         key:'valeur',   edit:true},
+  {label:'Effectif',       key:'effectif', edit:true},
+  {label:'Eff. cumulé',   key:'ec',       edit:false},
+  {label:'Fréquence',      key:'fr',       edit:false},
+  {label:'Fréq. cumulée', key:'fc',       edit:false},
+  {label:'Pourcentage %',  key:'pct',      edit:false},
+];
+
+function buildTable(){
+  // head
+  let h='<tr><th>Statistique</th>';
+  data.forEach((_,i)=>h+=`<th>Col ${i+1}</th>`);
+  h+='</tr>';
+  document.getElementById('tHead').innerHTML=h;
+
+  // body
+  const tb=document.getElementById('tBody');
+  tb.innerHTML='';
+  ROWS.forEach((row,ri)=>{
+    const tr=document.createElement('tr');
+    let c=`<td class="row-label">${row.label}</td>`;
+    data.forEach((d,ci)=>{
+      const id=`f_${ri}_${ci}`;
+      const v=d[row.key]??'';
+      c+=`<td><input class="field" id="${id}" type="text"
+        value="${v.toString().replace(/"/g,'&quot;')}"
+        placeholder="${row.edit?'...':'—'}"
+        ${row.edit?'':`readonly`}
+        ${row.edit?`oninput="data[${ci}]['${row.key}']=this.value"`:''}
+      /></td>`;
+    });
+    tr.innerHTML=c;
+    tb.appendChild(tr);
+  });
+}
+
+/* COLUMN OPS */
+function addCol(){data.push({valeur:'',effectif:''});buildTable();toast('Colonne ajoutée')}
+function delCol(){
+  if(data.length<=1){showErr('Au moins une colonne requise.');return}
+  data.pop();buildTable();clearRes();toast('Colonne supprimée');
+}
+
+/* SORT */
+function sortData(){
+  const allNum=data.every(d=>!isNaN(parseFloat(d.valeur)));
+  data.sort((a,b)=>allNum?parseFloat(a.valeur)-parseFloat(b.valeur):String(a.valeur).localeCompare(String(b.valeur)));
+  buildTable();toast('Données triées ⇅');
+}
+
+/* COMPUTE */
+function getStats(){
+  const p=data.map(d=>({val:String(d.valeur).trim(),eff:parseFloat(d.effectif)}))
+              .filter(d=>d.val!==''&&!isNaN(d.eff)&&d.eff>=0);
+  if(!p.length)return null;
+  const N=p.reduce((s,d)=>s+d.eff,0);
+  let ce=0,cf=0;
+  const rows=p.map(d=>{
+    ce+=d.eff; const fr=N>0?d.eff/N:0; cf+=fr;
+    return{val:d.val,num:parseFloat(d.val),eff:d.eff,ec:ce,fr:+fr.toFixed(5),fc:+cf.toFixed(5),pct:+(fr*100).toFixed(3)};
+  });
+  let ex=[];
+  rows.forEach(r=>{for(let i=0;i<r.eff;i++)ex.push(isNaN(r.num)?0:r.num)});
+  ex.sort((a,b)=>a-b);
+  const mean=ex.length?ex.reduce((s,v)=>s+v,0)/ex.length:0;
+  const median=Q(ex,.5),q1=Q(ex,.25),q3=Q(ex,.75),iqr=q3-q1;
+  const vari=ex.length?ex.reduce((s,v)=>s+(v-mean)**2,0)/ex.length:0;
+  const std=Math.sqrt(vari);
+  const mn=ex.length?Math.min(...ex):0,mx=ex.length?Math.max(...ex):0;
+  let modeVal=null,modeMax=0;
+  rows.forEach(r=>{if(r.eff>modeMax){modeMax=r.eff;modeVal=r.val}});
+  return{rows,N,mean,median,q1,q3,iqr,vari,std,mn,mx,modeVal};
+}
+function Q(s,p){
+  if(!s.length)return 0;
+  const pos=(s.length-1)*p,lo=Math.floor(pos),hi=Math.ceil(pos);
+  return s[lo]+(s[hi]-s[lo])*(pos-lo);
+}
+function fmt(v){return typeof v==='number'?(Number.isInteger(v)?v:+v.toFixed(4)):v}
+
+/* FILL READONLY */
+function fillRO(stats){
+  stats.rows.forEach((r,ci)=>{
+    const vals=[r.val,r.eff,r.ec,r.fr,r.fc,r.pct];
+    ROWS.forEach((row,ri)=>{
+      const el=document.getElementById(`f_${ri}_${ci}`);
+      if(el&&!row.edit)el.value=vals[ri]??'';
+    });
+  });
+}
+
+/* CALCULATE */
+function calculate(){
+  const s=getStats();
+  if(!s){showErr('Veuillez entrer au moins une valeur et un effectif valide.');return}
+  clearErr();S=s;fillRO(s);
+  renderStatCards(s);renderTable(s);toast('Calcul terminé ✓');
+}
+function calcSilent(){
+  const s=getStats();
+  if(!s){showErr('Veuillez entrer des données valides.');return false}
+  clearErr();S=s;fillRO(s);renderStatCards(s);renderTable(s);return true;
+}
+
+/* STAT CARDS */
+function renderStatCards(s){
+  const c=document.getElementById('sCard');c.style.display='block';
+  const g=document.getElementById('sGrid');
+  const items=[
+    ['Effectif total',s.N,'ac'],['Moyenne',fmt(s.mean),'ac'],['Médiane',fmt(s.median),'ac'],
+    ['Mode',s.modeVal,''],['Q1',fmt(s.q1),'gr'],['Q3',fmt(s.q3),'gr'],
+    ['IQR',fmt(s.iqr),'gr'],['Écart-type',fmt(s.std),''],['Variance',fmt(s.vari),''],
+    ['Min',fmt(s.mn),''],['Max',fmt(s.mx),''],['Étendue',fmt(s.mx-s.mn),''],
+  ];
+  g.innerHTML=items.map(([l,v,cls],i)=>`
+    <div class="stat-pill ${cls}" style="animation-delay:${i*.04}s">
+      <div class="sl">${l}</div><div class="sv">${v}</div>
+    </div>`).join('');
+}
+
+/* RESULTS TABLE */
+function renderTable(s){
+  const c=document.getElementById('rCard');c.style.display='block';
+  document.getElementById('rTable').innerHTML=`
+    <thead><tr>
+      <th>Valeur</th><th>Effectif</th><th>Eff. cumulé</th>
+      <th>Fréquence</th><th>Fréq. cumulée</th><th>%</th>
+    </tr></thead>
+    <tbody>${s.rows.map(r=>`
+      <tr><td>${r.val}</td><td>${r.eff}</td><td>${r.ec}</td>
+          <td>${r.fr}</td><td>${r.fc}</td><td>${r.pct}</td></tr>`).join('')}
+    </tbody>`;
+}
+
+/* GRAPH */
+function showGraph(){
+  if(!calcSilent())return;
+  const gc=document.getElementById('gCard');gc.style.display='block';
+  gc.style.animation='none';void gc.offsetWidth;gc.style.animation='slideUp .5s ease both';
+  gc.scrollIntoView({behavior:'smooth',block:'start'});
+  drawChart(curChart);
+}
+function switchChart(t,btn){
+  curChart=t;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');drawChart(t);
+}
+
+const PAL=['#c4854a','#6e8c7a','#9c8c6e','#a06060','#607090','#8c7a3a','#7a5090','#4a8c8c','#c47a5a','#5a7a50'];
+
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+
+function drawChart(type){
+  if(!S)return;
+  const cv=document.getElementById('cv');
+  const ctx=cv.getContext('2d');
+  const dpr=window.devicePixelRatio||1;
+  const W=cv.clientWidth,H=360;
+  cv.width=W*dpr;cv.height=H*dpr;ctx.scale(dpr,dpr);
+  ctx.clearRect(0,0,W,H);
+  if(type==='pie')animPie(ctx,W,H);
+  else animBar(ctx,W,H,type);
+  buildLegend();
+}
+
+function animBar(ctx,W,H,type){
+  const s=S;
+  const PAD={t:40,r:20,b:58,l:56};
+  const PW=W-PAD.l-PAD.r,PH=H-PAD.t-PAD.b;
+  const yVals=s.rows.map(r=>type==='bar'?r.eff:type==='freq'?r.fr:r.fc);
+  const maxY=Math.max(...yVals)*1.12||1;
+  const n=s.rows.length;
+  const bW=Math.min((PW/n)*0.62,64);
+  const gap=PW/n;
+  const BG=css('--surface');
+  const C={text:css('--text'),text2:css('--text2'),border:css('--border'),accent:css('--accent')};
+
+  let prog=0;if(raf)cancelAnimationFrame(raf);
+  function frame(){
+    prog=Math.min(prog+.035,1);
+    const ease=1-(1-prog)**3;
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle=BG;rr(ctx,0,0,W,H,14);ctx.fill();
+
+    // Grid
+    for(let i=0;i<=5;i++){
+      const y=PAD.t+PH-(i/5)*PH;
+      ctx.strokeStyle=C.border;ctx.lineWidth=1;ctx.setLineDash([4,4]);
+      ctx.beginPath();ctx.moveTo(PAD.l,y);ctx.lineTo(PAD.l+PW,y);ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle=C.text2;ctx.font='11px Syne';ctx.textAlign='right';
+      ctx.fillText(((i/5)*maxY).toFixed(type==='bar'?0:4),PAD.l-7,y+4);
+    }
+
+    s.rows.forEach((r,i)=>{
+      const x=PAD.l+i*gap+(gap-bW)/2;
+      const bH=(yVals[i]/maxY)*PH*ease;
+      const y=PAD.t+PH-bH;
+      const col=PAL[i%PAL.length];
+      ctx.shadowColor='rgba(0,0,0,.15)';ctx.shadowBlur=8;ctx.shadowOffsetY=4;
+      ctx.fillStyle=col;rrT(ctx,x,y,bW,bH,6);ctx.fill();
+      ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+      if(prog>=.99){
+        ctx.fillStyle=C.text;ctx.font='bold 11px Syne';ctx.textAlign='center';
+        ctx.fillText(yVals[i].toFixed(type==='bar'?0:4),x+bW/2,y-7);
+      }
+      ctx.fillStyle=C.text;ctx.font='12px Syne';ctx.textAlign='center';
+      ctx.fillText(r.val,x+bW/2,PAD.t+PH+20);
+    });
+
+    if(type==='cum'&&prog>=.99){
+      ctx.strokeStyle=C.accent;ctx.lineWidth=2.5;ctx.setLineDash([6,4]);
+      ctx.beginPath();
+      s.rows.forEach((r,i)=>{
+        const x=PAD.l+i*gap+gap/2;
+        const y=PAD.t+PH-(r.fc/maxY)*PH;
+        i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+      });
+      ctx.stroke();ctx.setLineDash([]);
+      s.rows.forEach((r,i)=>{
+        const x=PAD.l+i*gap+gap/2,y=PAD.t+PH-(r.fc/maxY)*PH;
+        ctx.fillStyle=C.accent;ctx.beginPath();ctx.arc(x,y,4.5,0,Math.PI*2);ctx.fill();
+      });
+    }
+
+    ctx.strokeStyle=C.text2;ctx.lineWidth=2;ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(PAD.l,PAD.t);ctx.lineTo(PAD.l,PAD.t+PH);ctx.lineTo(PAD.l+PW,PAD.t+PH);
+    ctx.stroke();
+
+    if(prog<1)raf=requestAnimationFrame(frame);
+  }
+  raf=requestAnimationFrame(frame);
+}
+
+function animPie(ctx,W,H){
+  const s=S;
+  const cx=W/2,cy=H/2,r=Math.min(W,H)/2.5;
+  const BG=css('--surface');
+  let prog=0;if(raf)cancelAnimationFrame(raf);
+  function frame(){
+    prog=Math.min(prog+.03,1);
+    const ease=1-(1-prog)**3;
+    ctx.clearRect(0,0,W,H);
+    ctx.fillStyle=BG;rr(ctx,0,0,W,H,14);ctx.fill();
+    let a=-Math.PI/2;
+    s.rows.forEach((row,i)=>{
+      const sl=row.fr*2*Math.PI*ease;
+      const col=PAL[i%PAL.length];
+      ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,a,a+sl);ctx.closePath();
+      ctx.fillStyle=col;ctx.shadowColor='rgba(0,0,0,.18)';ctx.shadowBlur=10;
+      ctx.fill();ctx.shadowColor='transparent';ctx.shadowBlur=0;
+      ctx.strokeStyle=BG;ctx.lineWidth=2.5;ctx.stroke();
+      if(prog>=.99&&row.fr>0.04){
+        const mid=a+sl/2;
+        const lx=cx+Math.cos(mid)*(r*.65),ly=cy+Math.sin(mid)*(r*.65);
+        ctx.fillStyle='#fff';ctx.font='bold 12px Syne';ctx.textAlign='center';
+        ctx.fillText(row.pct+'%',lx,ly+4);
+      }
+      a+=sl;
+    });
+    if(prog<1)raf=requestAnimationFrame(frame);
+  }
+  raf=requestAnimationFrame(frame);
+}
+
+function buildLegend(){
+  if(!S)return;
+  document.getElementById('leg').innerHTML=S.rows.map((r,i)=>`
+    <div class="legend-item">
+      <div class="legend-dot" style="background:${PAL[i%PAL.length]}"></div>
+      ${r.val} (${r.eff})
+    </div>`).join('');
+}
+
+/* CANVAS HELPERS */
+function rr(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+}
+function rrT(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);
+  ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+}
+
+/* EXPORT */
+function exportExcel(){
+  if(!S){showErr('Calculez d\'abord.');return}
+  const ws=XLSX.utils.aoa_to_sheet([
+    ['Valeur','Effectif','Eff. cumulé','Fréquence','Fréq. cumulée','%'],
+    ...S.rows.map(r=>[r.val,r.eff,r.ec,r.fr,r.fc,r.pct]),
+    [],['Statistique','Valeur'],
+    ['Effectif total',S.N],['Moyenne',fmt(S.mean)],['Médiane',fmt(S.median)],
+    ['Mode',S.modeVal],['Q1',fmt(S.q1)],['Q3',fmt(S.q3)],['IQR',fmt(S.iqr)],
+    ['Écart-type',fmt(S.std)],['Variance',fmt(S.vari)],['Min',fmt(S.mn)],['Max',fmt(S.mx)],
+  ]);
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Stats');
+  XLSX.writeFile(wb,'statistiques.xlsx');toast('Export Excel ✓');
+}
+
+function exportPDF(){
+  if(!S){showErr('Calculez d\'abord.');return}
+  const rows=S.rows.map(r=>`<tr><td>${r.val}</td><td>${r.eff}</td><td>${r.ec}</td><td>${r.fr}</td><td>${r.fc}</td><td>${r.pct}</td></tr>`).join('');
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+    body{font-family:sans-serif;padding:32px;color:#2a2218}
+    h1{color:#5c4f3a;margin-bottom:6px}h2{color:#7a6b52;margin:22px 0 8px}
+    table{border-collapse:collapse;width:100%;font-size:13px}
+    th{background:#9c8c6e;color:#fff;padding:8px 12px}
+    td{padding:7px 12px;border-bottom:1px solid #ddd;text-align:center}
+    tr:nth-child(even) td{background:#f5f0e8}
+    .sg{display:flex;flex-wrap:wrap;gap:10px}
+    .sp{border:1px solid #ccc;border-radius:8px;padding:10px 14px;min-width:110px}
+    .sl{font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.06em}
+    .sv{font-size:1.3rem;font-weight:700;color:#5c4f3a}
+  </style></head><body>
+  <h1>Statistiques med — Rapport</h1>
+  <p style="color:#888;font-size:12px">Généré le ${new Date().toLocaleString('fr-FR')}</p>
+  <h2>Statistiques descriptives</h2>
+  <div class="sg">
+    ${[['Effectif total',S.N],['Moyenne',fmt(S.mean)],['Médiane',fmt(S.median)],
+       ['Mode',S.modeVal],['Q1',fmt(S.q1)],['Q3',fmt(S.q3)],['IQR',fmt(S.iqr)],
+       ['Écart-type',fmt(S.std)],['Variance',fmt(S.vari)],['Min',fmt(S.mn)],['Max',fmt(S.mx)]]
+      .map(([l,v])=>`<div class="sp"><div class="sl">${l}</div><div class="sv">${v}</div></div>`).join('')}
+  </div>
+  <h2>Tableau récapitulatif</h2>
+  <table><thead><tr>
+    <th>Valeur</th><th>Effectif</th><th>Eff. cumulé</th>
+    <th>Fréquence</th><th>Fréq. cumulée</th><th>%</th>
+  </tr></thead><tbody>${rows}</tbody></table>
+  </body></html>`;
+  const w=window.open('','_blank');w.document.write(html);w.document.close();
+  w.onload=()=>w.print();toast('Impression PDF ouverte ✓');
+}
+
+/* UTILS */
+function showErr(m){document.getElementById('errBox').innerHTML=`<div class="err">⚠ ${m}</div>`}
+function clearErr(){document.getElementById('errBox').innerHTML=''}
+function clearRes(){
+  ['sCard','rCard','gCard'].forEach(id=>document.getElementById(id).style.display='none');
+  S=null;clearErr();
+}
+let toastT;
+function toast(m){
+  const el=document.getElementById('toast');el.textContent=m;el.classList.add('show');
+  clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),2200);
+}
+
+window.addEventListener('resize',()=>{
+  if(S&&document.getElementById('gCard').style.display!=='none')drawChart(curChart);
+});
+
+buildTable();
+</script>
+</body>
+</html> 
